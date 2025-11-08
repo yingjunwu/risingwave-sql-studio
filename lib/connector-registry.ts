@@ -1037,6 +1037,7 @@ const mysqlCdcPlugin: ConnectorPlugin = {
           help: "Automatically propagate upstream schema changes to RisingWave.",
         },
       ],
+      note: "Configure optional advanced settings for MySQL CDC connection.",
     },
     {
       title: "Table Configuration",
@@ -1108,6 +1109,176 @@ const mysqlCdcPlugin: ConnectorPlugin = {
     }
 
     const sourceSQL = `-- Step 1: Create MySQL CDC Source\nCREATE SOURCE ${sourceName} WITH (\n${sourceWithClauses.join(",\n")}\n);`
+
+    // Step 2: CREATE TABLE FROM SOURCE
+    let tableSQL = `-- Step 2: Create Table from Source\nCREATE TABLE ${tableName} (*)`
+
+    // Default behavior (when backfill_historical is undefined or true/checked) is to backfill
+    if (form.backfill_historical === false) {
+      tableSQL += `\nWITH (snapshot = 'false')`
+    }
+
+    tableSQL += `\nFROM ${sourceName} TABLE '${upstreamTable}';`
+
+    // Combine both steps
+    const combinedSQL = `${sourceSQL}\n\n${tableSQL}`
+
+    tabs.push({
+      id: "combined",
+      label: "CREATE SOURCE + TABLE",
+      sql: combinedSQL,
+    })
+
+    return { sqlTabs: tabs }
+  },
+}
+
+// SQL Server CDC Plugin
+const sqlServerCdcPlugin: ConnectorPlugin = {
+  id: "sqlserver-cdc",
+  kind: "source",
+  label: "SQL Server CDC Source",
+  description: "Generate CREATE SOURCE and CREATE TABLE for SQL Server CDC",
+  steps: [
+    {
+      title: "Connection",
+      fields: [
+        {
+          kind: "text",
+          key: "hostname",
+          label: "Hostname",
+          required: true,
+          placeholder: "db.example.com",
+        },
+        {
+          kind: "number",
+          key: "port",
+          label: "Port",
+          required: true,
+          placeholder: "1433",
+        },
+        {
+          kind: "text",
+          key: "username",
+          label: "Username",
+          required: true,
+        },
+        {
+          kind: "password",
+          key: "password",
+          label: "Password",
+          required: true,
+        },
+        {
+          kind: "text",
+          key: "database",
+          label: "Database",
+          required: true,
+          placeholder: "appdb",
+          help: "SQL Server database name.",
+        },
+      ],
+      note: "Connect to SQL Server database. The user needs appropriate CDC permissions (db_owner or specific CDC permissions).",
+    },
+    {
+      title: "Advanced Options",
+      fields: [
+        {
+          kind: "checkbox",
+          key: "auto_schema_change",
+          label: "Auto Schema Change (Premium Feature)",
+          help: "Automatically propagate upstream schema changes to RisingWave.",
+        },
+        {
+          kind: "number",
+          key: "snapshot_interval",
+          label: "Snapshot Interval",
+          placeholder: "1",
+          help: "Barrier interval for buffering upstream events. Default is 1.",
+        },
+        {
+          kind: "number",
+          key: "snapshot_batch_size",
+          label: "Snapshot Batch Size",
+          placeholder: "1000",
+          help: "Batch size of a snapshot read query from the upstream table. Default is 1000.",
+        },
+      ],
+      note: "Configure optional advanced settings for SQL Server CDC connection.",
+    },
+    {
+      title: "Table Configuration",
+      fields: [
+        {
+          kind: "text",
+          key: "source_name",
+          label: "Source Name",
+          required: true,
+          placeholder: "my_sqlserver_source",
+          help: "Name for the CREATE SOURCE statement.",
+        },
+        {
+          kind: "text",
+          key: "upstream_table",
+          label: "Upstream Table",
+          required: true,
+          placeholder: "dbo.orders",
+          help: "Upstream SQL Server table in format 'schema.table' (e.g., dbo.orders).",
+        },
+        {
+          kind: "text",
+          key: "table_name",
+          label: "Table Name",
+          required: true,
+          placeholder: "orders",
+          help: "Name for the table to create in RisingWave.",
+        },
+        {
+          kind: "checkbox",
+          key: "backfill_historical",
+          label: "Backfill Historical Data",
+          help: "Sync existing data from upstream table. Checked by default. Uncheck to only consume new changes (adds snapshot = 'false').",
+        },
+      ],
+      note: "Configure the table to create from the SQL Server CDC source. Upstream table format should be 'schema.table' (e.g., dbo.orders).",
+    },
+  ],
+  generate: (form) => {
+    const tabs: Array<{ id: string; label: string; sql: string }> = []
+
+    const hostname = form.hostname || "db.example.com"
+    const port = form.port || "1433"
+    const database = form.database || "appdb"
+    const username = form.username || "sa"
+    const password = form.password || "****"
+    const sourceName = form.source_name || "my_sqlserver_source"
+    const upstreamTable = form.upstream_table || "dbo.table"
+    const tableName = form.table_name || "my_table"
+
+    // Step 1: CREATE SOURCE
+    const sourceWithClauses = [
+      `  connector = 'sqlserver-cdc'`,
+      `  hostname = '${hostname}'`,
+      `  port = '${port}'`,
+      `  username = '${username}'`,
+      `  password = '${password}'`,
+      `  database.name = '${database}'`,
+    ]
+
+    // Only show auto.schema.change if checked
+    if (form.auto_schema_change) {
+      sourceWithClauses.push(`  auto.schema.change = 'true'`)
+    }
+
+    if (form.snapshot_interval && form.snapshot_interval !== 1) {
+      sourceWithClauses.push(`  snapshot.interval = '${form.snapshot_interval}'`)
+    }
+
+    if (form.snapshot_batch_size && form.snapshot_batch_size !== 1000) {
+      sourceWithClauses.push(`  snapshot.batch_size = '${form.snapshot_batch_size}'`)
+    }
+
+    const sourceSQL = `-- Step 1: Create SQL Server CDC Source\nCREATE SOURCE ${sourceName} WITH (\n${sourceWithClauses.join(",\n")}\n);`
 
     // Step 2: CREATE TABLE FROM SOURCE
     let tableSQL = `-- Step 2: Create Table from Source\nCREATE TABLE ${tableName} (*)`
@@ -2180,7 +2351,8 @@ export const connectorRegistry: ConnectorPlugin[] = [
   kafkaSourcePlugin,
   postgresCdcPlugin,
   mysqlCdcPlugin,
-  webhookSourcePlugin,
+  sqlServerCdcPlugin, // Added SQL Server CDC
+  webhookSourcePlugin, // Re-added webhookSourcePlugin
   clickhouseSinkPlugin,
   icebergSinkPlugin, // Re-added Iceberg Sink plugin
   icebergTablePlugin,
