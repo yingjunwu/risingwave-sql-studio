@@ -1419,6 +1419,435 @@ const clickhouseSinkPlugin: ConnectorPlugin = {
   },
 }
 
+// Iceberg Sink Plugin
+const icebergSinkPlugin: ConnectorPlugin = {
+  id: "iceberg-sink",
+  kind: "sink",
+  label: "Iceberg Sink",
+  description: "Generate CREATE SINK for Apache Iceberg",
+  steps: [
+    {
+      title: "Connection",
+      fields: [
+        {
+          kind: "select",
+          key: "connection_option",
+          label: "Connection Setup",
+          required: true,
+          options: [
+            { label: "Create New Connection", value: "new" },
+            { label: "Use Existing Connection", value: "existing" },
+          ],
+          help: "Choose whether to use an existing CONNECTION or create a new one.",
+        },
+        {
+          kind: "text",
+          key: "existing_connection_name",
+          label: "Existing Connection Name",
+          required: (form) => form.connection_option === "existing",
+          placeholder: "my_iceberg_conn",
+          help: "Name of the existing Iceberg CONNECTION to use.",
+          showIf: (form) => form.connection_option === "existing",
+        },
+        {
+          kind: "text",
+          key: "new_connection_name",
+          label: "New Connection Name",
+          required: (form) => form.connection_option === "new",
+          placeholder: "my_iceberg_conn",
+          help: "Name for the new Iceberg CONNECTION.",
+          showIf: (form) => form.connection_option === "new",
+        },
+      ],
+      note: "First, specify or create an Iceberg CONNECTION that defines storage and catalog configuration.",
+    },
+    {
+      title: "Catalog Configuration",
+      fields: [
+        {
+          kind: "select",
+          key: "catalog_type",
+          label: "Catalog Type",
+          required: (form) => form.connection_option === "new",
+          options: [
+            { label: "AWS Glue", value: "glue" },
+            { label: "REST", value: "rest" },
+            { label: "Hive Metastore", value: "hive" },
+            { label: "JDBC", value: "jdbc" },
+            { label: "Filesystem (Testing)", value: "filesystem" },
+          ],
+          help: "Select the catalog type for metadata management.",
+          showIf: (form) => form.connection_option === "new",
+        },
+        {
+          kind: "text",
+          key: "glue_catalog_id",
+          label: "AWS Glue Catalog ID",
+          placeholder: "123456789012",
+          help: "Your AWS account ID.",
+          showIf: (form) => form.connection_option === "new" && form.catalog_type === "glue",
+        },
+        {
+          kind: "text",
+          key: "rest_uri",
+          label: "REST Catalog URI",
+          required: (form) => form.connection_option === "new" && form.catalog_type === "rest",
+          placeholder: "http://localhost:8181",
+          showIf: (form) => form.connection_option === "new" && form.catalog_type === "rest",
+        },
+        {
+          kind: "text",
+          key: "rest_token",
+          label: "REST Token",
+          placeholder: "Optional OAuth2 token",
+          showIf: (form) => form.connection_option === "new" && form.catalog_type === "rest",
+        },
+        {
+          kind: "text",
+          key: "hive_metastore_uri",
+          label: "Hive Metastore URI",
+          required: (form) => form.connection_option === "new" && form.catalog_type === "hive",
+          placeholder: "thrift://localhost:9083",
+          showIf: (form) => form.connection_option === "new" && form.catalog_type === "hive",
+        },
+        {
+          kind: "text",
+          key: "jdbc_uri",
+          label: "JDBC URI",
+          required: (form) => form.connection_option === "new" && form.catalog_type === "jdbc",
+          placeholder: "jdbc:postgresql://localhost:5432/iceberg",
+          showIf: (form) => form.connection_option === "new" && form.catalog_type === "jdbc",
+        },
+        {
+          kind: "text",
+          key: "jdbc_username",
+          label: "JDBC Username",
+          showIf: (form) => form.connection_option === "new" && form.catalog_type === "jdbc",
+        },
+        {
+          kind: "password",
+          key: "jdbc_password",
+          label: "JDBC Password",
+          showIf: (form) => form.connection_option === "new" && form.catalog_type === "jdbc",
+        },
+      ],
+      note: "Configure the catalog that will manage Iceberg table metadata.",
+      showIf: (form: any) => form.connection_option === "new",
+    },
+    {
+      title: "Storage Configuration",
+      fields: [
+        {
+          kind: "select",
+          key: "storage_type",
+          label: "Storage Backend",
+          required: (form) => form.connection_option === "new",
+          options: [
+            { label: "AWS S3", value: "s3" },
+            { label: "Google Cloud Storage", value: "gcs" },
+            { label: "Azure Blob Storage", value: "azure" },
+            { label: "MinIO", value: "minio" },
+          ],
+          help: "Select the object storage backend.",
+          showIf: (form) => form.connection_option === "new",
+        },
+        {
+          kind: "text",
+          key: "warehouse_path",
+          label: "Warehouse Path",
+          required: (form) => form.connection_option === "new",
+          placeholder: "s3://my-bucket/warehouse/ or gs://my-bucket/warehouse/",
+          help: "Base path for Iceberg warehouse in object storage.",
+          showIf: (form) => form.connection_option === "new",
+        },
+        {
+          kind: "text",
+          key: "s3_region",
+          label: "AWS Region",
+          required: (form) => form.connection_option === "new" && form.storage_type === "s3",
+          placeholder: "us-west-2",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "s3",
+        },
+        {
+          kind: "text",
+          key: "s3_access_key",
+          label: "AWS Access Key",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "s3",
+        },
+        {
+          kind: "password",
+          key: "s3_secret_key",
+          label: "AWS Secret Key",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "s3",
+        },
+        {
+          kind: "text",
+          key: "gcs_credential_path",
+          label: "GCS Credentials Path",
+          placeholder: "/path/to/credentials.json",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "gcs",
+        },
+        {
+          kind: "text",
+          key: "azure_account_name",
+          label: "Azure Account Name",
+          required: (form) => form.connection_option === "new" && form.storage_type === "azure",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "azure",
+        },
+        {
+          kind: "password",
+          key: "azure_account_key",
+          label: "Azure Account Key",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "azure",
+        },
+        {
+          kind: "text",
+          key: "minio_endpoint",
+          label: "MinIO Endpoint",
+          required: (form) => form.connection_option === "new" && form.storage_type === "minio",
+          placeholder: "http://localhost:9000",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "minio",
+        },
+        {
+          kind: "text",
+          key: "minio_access_key",
+          label: "MinIO Access Key",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "minio",
+        },
+        {
+          kind: "password",
+          key: "minio_secret_key",
+          label: "MinIO Secret Key",
+          showIf: (form) => form.connection_option === "new" && form.storage_type === "minio",
+        },
+      ],
+      note: "Configure the object storage where Iceberg data files will be stored.",
+      showIf: (form: any) => form.connection_option === "new",
+    },
+    {
+      title: "Sink Configuration",
+      fields: [
+        {
+          kind: "text",
+          key: "database_name",
+          label: "Database Name",
+          required: true,
+          placeholder: "default",
+          help: "Target Iceberg database name.",
+        },
+        {
+          kind: "text",
+          key: "table_name",
+          label: "Table Name",
+          required: true,
+          placeholder: "my_table",
+          help: "Target Iceberg table name.",
+        },
+        {
+          kind: "select",
+          key: "sink_mode",
+          label: "Sink Mode",
+          required: true,
+          options: [
+            { label: "Append-Only", value: "append-only" },
+            { label: "Upsert", value: "upsert" },
+          ],
+          help: "Append-only for insert-only data, Upsert for updates/deletes.",
+        },
+        {
+          kind: "text",
+          key: "primary_key",
+          label: "Primary Key",
+          required: (form) => form.sink_mode === "upsert",
+          placeholder: "user_id",
+          help: "Comma-separated columns that uniquely identify rows.",
+          showIf: (form) => form.sink_mode === "upsert",
+        },
+        {
+          kind: "text",
+          key: "partition_by",
+          label: "Partition By",
+          placeholder: "year(created_at), month(created_at)",
+          help: "Optional partitioning using Iceberg transforms (year, month, day, hour, bucket, truncate).",
+        },
+      ],
+      note: "Configure the target Iceberg table and sink behavior.",
+    },
+    {
+      title: "Source",
+      fields: [
+        {
+          kind: "select",
+          key: "source_type",
+          label: "Source Type",
+          required: true,
+          options: [
+            { label: "FROM table/materialized view", value: "from" },
+            { label: "AS SELECT query", value: "as" },
+          ],
+        },
+        {
+          kind: "text",
+          key: "from_source",
+          label: "FROM",
+          required: (form) => form.source_type === "from",
+          placeholder: "my_table",
+          help: "Name of RisingWave table or materialized view.",
+          showIf: (form) => form.source_type === "from",
+        },
+        {
+          kind: "text",
+          key: "as_query",
+          label: "AS SELECT",
+          required: (form) => form.source_type === "as",
+          placeholder: "SELECT id, name, value FROM my_table WHERE condition = true",
+          help: "Custom SELECT query to transform data before sinking.",
+          showIf: (form) => form.source_type === "as",
+        },
+      ],
+      note: "Specify the RisingWave source (table/MV) or write a custom query.",
+    },
+    {
+      title: "Advanced Options",
+      fields: [
+        {
+          kind: "checkbox",
+          key: "force_append_only",
+          label: "Force Append-Only",
+          help: "Force append-only mode even for sources with primary keys.",
+        },
+        {
+          kind: "number",
+          key: "commit_checkpoint_interval",
+          label: "Commit Checkpoint Interval",
+          placeholder: "10",
+          help: "Commit data every N checkpoints (default: 10).",
+        },
+        {
+          kind: "checkbox",
+          key: "exactly_once",
+          label: "Exactly-Once Semantics",
+          help: "Enable exactly-once delivery semantics (may impact performance).",
+        },
+      ],
+      note: "Configure advanced sink behavior and performance tuning options.",
+    },
+  ],
+  generate: (form) => {
+    const errors: Record<string, string> = {}
+    const sqlStatements: string[] = []
+
+    // Generate CONNECTION if creating new
+    if (form.connection_option === "new" || !form.connection_option) {
+      const connName = form.new_connection_name || "my_iceberg_conn"
+      let connSql = `CREATE CONNECTION ${connName} WITH (\n  type = 'iceberg'`
+
+      if (form.warehouse_path) {
+        connSql += `,\n  warehouse.path = '${form.warehouse_path}'`
+      }
+
+      // Catalog configuration
+      if (form.catalog_type === "glue") {
+        connSql += `,\n  catalog.type = 'glue'`
+        if (form.glue_catalog_id) connSql += `,\n  catalog.glue.id = '${form.glue_catalog_id}'`
+      } else if (form.catalog_type === "rest") {
+        connSql += `,\n  catalog.type = 'rest'`
+        if (form.rest_uri) connSql += `,\n  catalog.uri = '${form.rest_uri}'`
+        if (form.rest_token) connSql += `,\n  catalog.token = '${form.rest_token}'`
+      } else if (form.catalog_type === "hive") {
+        connSql += `,\n  catalog.type = 'hive'`
+        if (form.hive_metastore_uri) connSql += `,\n  catalog.hive.metastore.uris = '${form.hive_metastore_uri}'`
+      } else if (form.catalog_type === "jdbc") {
+        connSql += `,\n  catalog.type = 'jdbc'`
+        if (form.jdbc_uri) connSql += `,\n  catalog.uri = '${form.jdbc_uri}'`
+        if (form.jdbc_username) connSql += `,\n  catalog.jdbc.user = '${form.jdbc_username}'`
+        if (form.jdbc_password) connSql += `,\n  catalog.jdbc.password = '${form.jdbc_password}'`
+      } else if (form.catalog_type === "filesystem") {
+        connSql += `,\n  catalog.type = 'storage'`
+      }
+
+      // Storage configuration
+      if (form.storage_type === "s3") {
+        if (form.s3_region) connSql += `,\n  s3.region = '${form.s3_region}'`
+        if (form.s3_access_key) connSql += `,\n  s3.access.key = '${form.s3_access_key}'`
+        if (form.s3_secret_key) connSql += `,\n  s3.secret.key = '${form.s3_secret_key}'`
+      } else if (form.storage_type === "gcs") {
+        if (form.gcs_credential_path) connSql += `,\n  gcs.credential.path = '${form.gcs_credential_path}'`
+      } else if (form.storage_type === "azure") {
+        if (form.azure_account_name) connSql += `,\n  azblob.account.name = '${form.azure_account_name}'`
+        if (form.azure_account_key) connSql += `,\n  azblob.account.key = '${form.azure_account_key}'`
+      } else if (form.storage_type === "minio") {
+        if (form.minio_endpoint) connSql += `,\n  s3.endpoint = '${form.minio_endpoint}'`
+        if (form.minio_access_key) connSql += `,\n  s3.access.key = '${form.minio_access_key}'`
+        if (form.minio_secret_key) connSql += `,\n  s3.secret.key = '${form.minio_secret_key}'`
+      }
+
+      if (form.commit_checkpoint_interval) {
+        connSql += `,\n  commit_checkpoint_interval = ${form.commit_checkpoint_interval}`
+      }
+
+      connSql += `\n);`
+      sqlStatements.push(connSql)
+    }
+
+    // Generate CREATE SINK statement
+    const connectionName =
+      form.connection_option === "existing" ? form.existing_connection_name : form.new_connection_name
+    const database = form.database_name || "default"
+    const table = form.table_name || "my_table"
+    const sinkMode = form.sink_mode || "append-only"
+    const sinkName = `${table}_sink`
+
+    let fromClause = ""
+    if (form.source_type === "from" && form.from_source) {
+      fromClause = `FROM ${form.from_source}`
+    } else if (form.source_type === "as" && form.as_query) {
+      fromClause = `AS ${form.as_query}`
+    } else {
+      fromClause = "FROM <your_source_table>"
+    }
+
+    const withClauses = [
+      `  connector = 'iceberg'`,
+      `  type = '${sinkMode}'`,
+      `  database.name = '${database}'`,
+      `  table.name = '${table}'`,
+    ]
+
+    if (connectionName) {
+      withClauses.push(`  iceberg.connection = '${connectionName}'`)
+    }
+
+    if (sinkMode === "upsert" && form.primary_key) {
+      withClauses.push(`  primary_key = '${form.primary_key}'`)
+    }
+
+    if (form.force_append_only) {
+      withClauses.push(`  force_append_only = 'true'`)
+    }
+
+    if (form.exactly_once) {
+      withClauses.push(`  commit_mode = 'exactly_once'`)
+    }
+
+    let sinkSql = `CREATE SINK ${sinkName}\n${fromClause}\nWITH (\n${withClauses.join(",\n")}\n)`
+
+    if (form.partition_by) {
+      sinkSql += `\nPARTITIONED BY (${form.partition_by})`
+    }
+
+    sinkSql += `;`
+    sqlStatements.push(sinkSql)
+
+    const finalSql = sqlStatements.join("\n\n")
+
+    return {
+      sqlTabs: [{ id: "sink", label: "CREATE SINK", sql: finalSql }],
+      errors,
+    }
+  },
+}
+
 // Iceberg Table Plugin
 const icebergTablePlugin: ConnectorPlugin = {
   id: "iceberg-table",
@@ -1753,6 +2182,6 @@ export const connectorRegistry: ConnectorPlugin[] = [
   mysqlCdcPlugin,
   webhookSourcePlugin,
   clickhouseSinkPlugin,
-  // Removed the duplicate icebergSinkPlugin declaration
-  icebergTablePlugin, // Added Iceberg Table plugin
+  icebergSinkPlugin, // Re-added Iceberg Sink plugin
+  icebergTablePlugin,
 ]
