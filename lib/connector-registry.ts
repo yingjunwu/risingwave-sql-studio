@@ -1181,32 +1181,6 @@ const sqlServerCdcPlugin: ConnectorPlugin = {
       note: "Connect to SQL Server database. The user needs appropriate CDC permissions (db_owner or specific CDC permissions).",
     },
     {
-      title: "Advanced Options",
-      fields: [
-        {
-          kind: "checkbox",
-          key: "auto_schema_change",
-          label: "Auto Schema Change (Premium Feature)",
-          help: "Automatically propagate upstream schema changes to RisingWave.",
-        },
-        {
-          kind: "number",
-          key: "snapshot_interval",
-          label: "Snapshot Interval",
-          placeholder: "1",
-          help: "Barrier interval for buffering upstream events. Default is 1.",
-        },
-        {
-          kind: "number",
-          key: "snapshot_batch_size",
-          label: "Snapshot Batch Size",
-          placeholder: "1000",
-          help: "Batch size of a snapshot read query from the upstream table. Default is 1000.",
-        },
-      ],
-      note: "Configure optional advanced settings for SQL Server CDC connection.",
-    },
-    {
       title: "Table Configuration",
       fields: [
         {
@@ -1264,19 +1238,6 @@ const sqlServerCdcPlugin: ConnectorPlugin = {
       `  password = '${password}'`,
       `  database.name = '${database}'`,
     ]
-
-    // Only show auto.schema.change if checked
-    if (form.auto_schema_change) {
-      sourceWithClauses.push(`  auto.schema.change = 'true'`)
-    }
-
-    if (form.snapshot_interval && form.snapshot_interval !== 1) {
-      sourceWithClauses.push(`  snapshot.interval = '${form.snapshot_interval}'`)
-    }
-
-    if (form.snapshot_batch_size && form.snapshot_batch_size !== 1000) {
-      sourceWithClauses.push(`  snapshot.batch_size = '${form.snapshot_batch_size}'`)
-    }
 
     const sourceSQL = `-- Step 1: Create SQL Server CDC Source\nCREATE SOURCE ${sourceName} WITH (\n${sourceWithClauses.join(",\n")}\n);`
 

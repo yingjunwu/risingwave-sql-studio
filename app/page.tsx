@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { TopBar } from "@/components/top-bar"
 import { FormRenderer } from "@/components/form-renderer"
 import { SqlPreview } from "@/components/sql-preview"
@@ -8,6 +9,7 @@ import { connectorRegistry } from "@/lib/connector-registry"
 import { useLocalStorage } from "@/hooks/use-local-storage"
 
 export default function SQLStudioPage() {
+  const router = useRouter()
   const [kind, setKind] = useLocalStorage<"source" | "sink" | "table">("rw-kind", "source") // Added "table" to kind type
   const [activeConnectorId, setActiveConnectorId] = useLocalStorage<string>("rw-connector", "kafka")
   const [formData, setFormData] = useLocalStorage<Record<string, any>>("rw-form-data", {})
@@ -16,6 +18,10 @@ export default function SQLStudioPage() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
 
   const activePlugin = connectorRegistry.find((p) => p.id === activeConnectorId)
+
+  useEffect(() => {
+    router.push("/source/kafka")
+  }, [router])
 
   useEffect(() => {
     const availableConnectors = connectorRegistry.filter((c) => c.kind === kind)
