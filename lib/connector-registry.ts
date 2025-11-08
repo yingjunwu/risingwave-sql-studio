@@ -1419,8 +1419,6 @@ const clickhouseSinkPlugin: ConnectorPlugin = {
   },
 }
 
-// Removed the duplicate declaration of icebergSinkPlugin
-
 // Iceberg Table Plugin
 const icebergTablePlugin: ConnectorPlugin = {
   id: "iceberg-table",
@@ -1437,8 +1435,8 @@ const icebergTablePlugin: ConnectorPlugin = {
           label: "Connection Setup",
           required: true,
           options: [
-            { label: "Use Existing Connection", value: "existing" },
             { label: "Create New Connection", value: "new" },
+            { label: "Use Existing Connection", value: "existing" },
           ],
           help: "Choose whether to use an existing CONNECTION or create a new one.",
         },
@@ -1659,7 +1657,7 @@ const icebergTablePlugin: ConnectorPlugin = {
     const comments: string[] = []
 
     // Generate CONNECTION if creating new
-    if (form.connection_option === "new") {
+    if (form.connection_option === "new" || !form.connection_option) {
       const connName = form.new_connection_name || "my_iceberg_conn"
       let connSql = `CREATE CONNECTION ${connName} WITH (\n  type = 'iceberg'`
 
@@ -1714,32 +1712,31 @@ const icebergTablePlugin: ConnectorPlugin = {
     }
 
     // Generate CREATE TABLE statement
-    if (form.table_name) {
-      const fullTableName = form.database_name ? `${form.database_name}.${form.table_name}` : form.table_name
+    const tableName = form.table_name || "my_iceberg_table"
+    const fullTableName = form.database_name ? `${form.database_name}.${tableName}` : tableName
 
-      let tableSql = `CREATE TABLE ${fullTableName} (\n  -- Define your columns here\n  -- Example:\n  -- id BIGINT,\n  -- name VARCHAR,\n  -- created_at TIMESTAMP\n) ENGINE = iceberg`
+    let tableSql = `CREATE TABLE ${fullTableName} (\n  -- Define your columns here\n  -- Example:\n  -- id BIGINT,\n  -- name VARCHAR,\n  -- created_at TIMESTAMP\n) ENGINE = iceberg`
 
-      if (connectionName && !form.set_default_connection) {
-        tableSql += `\nCONNECTION = ${connectionName}`
-      }
-
-      if (form.partition_by) {
-        tableSql += `\nPARTITIONED BY (${form.partition_by})`
-      }
-
-      tableSql += `;`
-      sqlStatements.push(tableSql)
-
-      comments.push(`-- After creating the table, insert data using:`)
-      comments.push(`-- INSERT INTO ${fullTableName} VALUES (...);`)
-      comments.push(`-- `)
-      comments.push(`-- Query the table:`)
-      comments.push(`-- SELECT * FROM ${fullTableName};`)
-      comments.push(`-- `)
-      comments.push(`-- Time travel (query specific snapshot):`)
-      comments.push(`-- SELECT * FROM ${fullTableName} FOR SYSTEM_TIME AS OF '2024-01-01 00:00:00';`)
-      comments.push(`-- SELECT * FROM ${fullTableName} FOR SYSTEM_VERSION AS OF 1234567890;`)
+    if (connectionName && !form.set_default_connection) {
+      tableSql += `\nCONNECTION = ${connectionName || "my_iceberg_conn"}`
     }
+
+    if (form.partition_by) {
+      tableSql += `\nPARTITIONED BY (${form.partition_by})`
+    }
+
+    tableSql += `;`
+    sqlStatements.push(tableSql)
+
+    comments.push(`-- After creating the table, insert data using:`)
+    comments.push(`-- INSERT INTO ${fullTableName} VALUES (...);`)
+    comments.push(`-- `)
+    comments.push(`-- Query the table:`)
+    comments.push(`-- SELECT * FROM ${fullTableName};`)
+    comments.push(`-- `)
+    comments.push(`-- Time travel (query specific snapshot):`)
+    comments.push(`-- SELECT * FROM ${fullTableName} FOR SYSTEM_TIME AS OF '2024-01-01 00:00:00';`)
+    comments.push(`-- SELECT * FROM ${fullTableName} FOR SYSTEM_VERSION AS OF 1234567890;`)
 
     const finalSql = sqlStatements.join("\n\n") + (comments.length > 0 ? "\n\n" + comments.join("\n") : "")
 
