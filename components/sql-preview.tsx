@@ -3,16 +3,17 @@
 import { useState } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
-import { Copy, CheckCircle2 } from "lucide-react"
+import { Copy, CheckCircle2, Share2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface SqlPreviewProps {
   tabs: Array<{ id: string; label: string; sql: string }>
   connectorId: string
   onVerify: () => void
+  formData: Record<string, any>
 }
 
-export function SqlPreview({ tabs, connectorId, onVerify }: SqlPreviewProps) {
+export function SqlPreview({ tabs, connectorId, onVerify, formData }: SqlPreviewProps) {
   const [activeTab, setActiveTab] = useState(tabs[0]?.id || "")
   const { toast } = useToast()
 
@@ -29,6 +30,31 @@ export function SqlPreview({ tabs, connectorId, onVerify }: SqlPreviewProps) {
 
   const handleVerify = () => {
     onVerify()
+  }
+
+  const handleShare = async () => {
+    try {
+      // Encode form data to base64
+      const dataString = JSON.stringify(formData)
+      const encoded = btoa(encodeURIComponent(dataString))
+
+      // Get current URL and add data parameter
+      const url = new URL(window.location.href)
+      url.searchParams.set("data", encoded)
+
+      // Copy to clipboard
+      await navigator.clipboard.writeText(url.toString())
+      toast({
+        title: "Share link copied",
+        description: "Anyone with this link can view your configuration and SQL",
+      })
+    } catch (error) {
+      toast({
+        title: "Failed to create share link",
+        description: "Please try again",
+        variant: "destructive",
+      })
+    }
   }
 
   const highlightSQL = (sql: string) => {
@@ -168,6 +194,10 @@ export function SqlPreview({ tabs, connectorId, onVerify }: SqlPreviewProps) {
               <CheckCircle2 className="mr-2 h-4 w-4" />
               Verify
             </Button>
+            <Button variant="outline" size="sm" onClick={handleShare}>
+              <Share2 className="mr-2 h-4 w-4" />
+              Share
+            </Button>
             <Button variant="outline" size="sm" disabled>
               <Copy className="mr-2 h-4 w-4" />
               Copy SQL
@@ -220,6 +250,10 @@ export function SqlPreview({ tabs, connectorId, onVerify }: SqlPreviewProps) {
           <Button variant="outline" size="sm" onClick={handleVerify}>
             <CheckCircle2 className="mr-2 h-4 w-4" />
             Verify
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleShare}>
+            <Share2 className="mr-2 h-4 w-4" />
+            Share
           </Button>
           <Button variant="outline" size="sm" onClick={handleCopy} disabled={!activeTabData?.sql}>
             <Copy className="mr-2 h-4 w-4" />

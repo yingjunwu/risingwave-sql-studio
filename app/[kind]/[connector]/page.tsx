@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { TopBar } from "@/components/top-bar"
 import { FormRenderer } from "@/components/form-renderer"
 import { SqlPreview } from "@/components/sql-preview"
@@ -11,6 +11,7 @@ import { useLocalStorage } from "@/hooks/use-local-storage"
 export default function ConnectorPage() {
   const params = useParams()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const kind = params.kind as "source" | "sink" | "table"
   const connectorId = params.connector as string
 
@@ -37,6 +38,28 @@ export default function ConnectorPage() {
       setErrors(result.errors || {})
     }
   }, [activePlugin, formData, connectorId])
+
+  useEffect(() => {
+    const dataParam = searchParams.get("data")
+    if (dataParam && activePlugin) {
+      try {
+        const decoded = decodeURIComponent(atob(dataParam))
+        const sharedData = JSON.parse(decoded)
+
+        setFormData((prev) => ({
+          ...prev,
+          [connectorId]: sharedData,
+        }))
+
+        // Remove the data parameter from URL after loading
+        const url = new URL(window.location.href)
+        url.searchParams.delete("data")
+        window.history.replaceState({}, "", url.toString())
+      } catch (error) {
+        console.error("[v0] Failed to load shared data:", error)
+      }
+    }
+  }, [searchParams, connectorId, activePlugin, setFormData])
 
   const handleKindChange = (newKind: "source" | "sink" | "table") => {
     const availableConnectors = connectorRegistry.filter((c) => c.kind === newKind)
@@ -134,7 +157,12 @@ export default function ConnectorPage() {
           />
         </div>
         <div className="w-1/2 overflow-hidden">
-          <SqlPreview tabs={sqlTabs} connectorId={connectorId} onVerify={handleVerify} />
+          <SqlPreview
+            tabs={sqlTabs}
+            connectorId={connectorId}
+            onVerify={handleVerify}
+            formData={formData[connectorId] || {}}
+          />
         </div>
       </div>
     </div>
