@@ -1481,6 +1481,7 @@ const clickhouseSinkPlugin: ConnectorPlugin = {
     },
     {
       title: "Advanced Options",
+      note: "Configure advanced sink behavior including commit intervals and retry policies.",
       fields: [
         {
           kind: "number",

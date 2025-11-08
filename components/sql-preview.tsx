@@ -194,13 +194,13 @@ export function SqlPreview({ tabs, connectorId, onVerify, formData }: SqlPreview
               <CheckCircle2 className="mr-2 h-4 w-4" />
               Verify
             </Button>
+            <Button variant="outline" size="sm" onClick={handleCopy} disabled>
+              <Copy className="mr-2 h-4 w-4" />
+              Copy SQL
+            </Button>
             <Button variant="outline" size="sm" onClick={handleShare}>
               <Share2 className="mr-2 h-4 w-4" />
               Share
-            </Button>
-            <Button variant="outline" size="sm" disabled>
-              <Copy className="mr-2 h-4 w-4" />
-              Copy SQL
             </Button>
           </div>
         </div>
@@ -251,13 +251,13 @@ export function SqlPreview({ tabs, connectorId, onVerify, formData }: SqlPreview
             <CheckCircle2 className="mr-2 h-4 w-4" />
             Verify
           </Button>
-          <Button variant="outline" size="sm" onClick={handleShare}>
-            <Share2 className="mr-2 h-4 w-4" />
-            Share
-          </Button>
           <Button variant="outline" size="sm" onClick={handleCopy} disabled={!activeTabData?.sql}>
             <Copy className="mr-2 h-4 w-4" />
             Copy SQL
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleShare}>
+            <Share2 className="mr-2 h-4 w-4" />
+            Share
           </Button>
         </div>
       </div>
