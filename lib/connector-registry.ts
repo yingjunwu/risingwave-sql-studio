@@ -1570,7 +1570,7 @@ const clickhouseSinkPlugin: ConnectorPlugin = {
 
 // Iceberg Sink Plugin
 const icebergSinkPlugin: ConnectorPlugin = {
-  id: "iceberg-sink",
+  id: "iceberg",
   kind: "sink",
   label: "Iceberg Sink",
   description: "Generate CREATE SINK for Apache Iceberg",
