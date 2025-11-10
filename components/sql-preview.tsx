@@ -14,11 +14,12 @@ interface SqlPreviewProps {
 }
 
 export function SqlPreview({ tabs, connectorId, onVerify, formData }: SqlPreviewProps) {
-  const [activeTab, setActiveTab] = useState(tabs[0]?.id || "")
+  const safeTabs = tabs || []
+  const [activeTab, setActiveTab] = useState(safeTabs[0]?.id || "")
   const { toast } = useToast()
 
   const handleCopy = async () => {
-    const activeTabData = tabs.find((tab) => tab.id === activeTab) || tabs[0]
+    const activeTabData = safeTabs.find((tab) => tab.id === activeTab) || safeTabs[0]
     if (activeTabData?.sql) {
       await navigator.clipboard.writeText(activeTabData.sql)
       toast({
@@ -184,7 +185,7 @@ export function SqlPreview({ tabs, connectorId, onVerify, formData }: SqlPreview
       .join("")
   }
 
-  if (tabs.length === 0 || tabs.every((tab) => !tab.sql || tab.sql.trim() === "")) {
+  if (safeTabs.length === 0 || safeTabs.every((tab) => !tab.sql || tab.sql.trim() === "")) {
     return (
       <div className="h-full flex flex-col bg-card">
         <div className="border-b border-border px-6 py-3 flex items-center justify-between">
@@ -240,8 +241,6 @@ export function SqlPreview({ tabs, connectorId, onVerify, formData }: SqlPreview
     )
   }
 
-  const activeTabData = tabs.find((tab) => tab.id === activeTab) || tabs[0]
-
   return (
     <div className="h-full flex flex-col bg-card">
       <div className="border-b border-border px-6 py-3 flex items-center justify-between">
@@ -251,7 +250,7 @@ export function SqlPreview({ tabs, connectorId, onVerify, formData }: SqlPreview
             <CheckCircle2 className="mr-2 h-4 w-4" />
             Verify
           </Button>
-          <Button variant="outline" size="sm" onClick={handleCopy} disabled={!activeTabData?.sql}>
+          <Button variant="outline" size="sm" onClick={handleCopy} disabled={!safeTabs[0]?.sql}>
             <Copy className="mr-2 h-4 w-4" />
             Copy SQL
           </Button>
@@ -261,22 +260,22 @@ export function SqlPreview({ tabs, connectorId, onVerify, formData }: SqlPreview
           </Button>
         </div>
       </div>
-      {tabs.length === 1 ? (
+      {safeTabs.length === 1 ? (
         <div className="flex-1 overflow-auto p-6">
           <pre className="bg-muted text-foreground p-4 rounded-lg text-sm overflow-x-auto font-mono border border-border">
-            <code className="language-sql" dangerouslySetInnerHTML={{ __html: highlightSQL(tabs[0].sql) }} />
+            <code className="language-sql" dangerouslySetInnerHTML={{ __html: highlightSQL(safeTabs[0]?.sql || "") }} />
           </pre>
         </div>
       ) : (
-        <Tabs value={activeTab || tabs[0]?.id} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+        <Tabs value={activeTab || safeTabs[0]?.id || ""} onValueChange={setActiveTab} className="flex-1 flex flex-col">
           <TabsList className="mx-6 mt-4">
-            {tabs.map((tab) => (
+            {safeTabs.map((tab) => (
               <TabsTrigger key={tab.id} value={tab.id}>
                 {tab.label}
               </TabsTrigger>
             ))}
           </TabsList>
-          {tabs.map((tab) => (
+          {safeTabs.map((tab) => (
             <TabsContent key={tab.id} value={tab.id} className="flex-1 overflow-auto px-6 pb-6">
               <pre className="bg-muted text-foreground p-4 rounded-lg text-sm overflow-x-auto font-mono border border-border">
                 <code className="language-sql" dangerouslySetInnerHTML={{ __html: highlightSQL(tab.sql) }} />
