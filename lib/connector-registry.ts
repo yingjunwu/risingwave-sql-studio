@@ -2252,8 +2252,8 @@ const icebergTablePlugin: ConnectorPlugin = {
         if (form.jdbc_uri) connSql += `,\n  catalog.uri = '${form.jdbc_uri}'`
         if (form.jdbc_username) connSql += `,\n  catalog.jdbc.user = '${form.jdbc_username}'`
         if (form.jdbc_password) connSql += `,\n  catalog.jdbc.password = '${form.jdbc_password}'`
-      } else if (form.catalog_type === "filesystem") {
-        connSql += `,\n  catalog.type = 'storage'`
+      } else if (form.catalog_type === "hosted") {
+        connSql += `,\n  catalog.type = 'hosted'`
       }
 
       // Storage configuration
@@ -2289,17 +2289,38 @@ const icebergTablePlugin: ConnectorPlugin = {
     const fullTableName = form.database_name ? `${form.database_name}.${tableName}` : tableName
 
     let withClause = ""
+    const withOptions = []
     if (form.commit_checkpoint_interval) {
-      withClause = `\nWITH (commit_checkpoint_interval = ${form.commit_checkpoint_interval})`
+      withOptions.push(`commit_checkpoint_interval = ${form.commit_checkpoint_interval}`)
     }
-
-    let tableSql = `CREATE TABLE ${fullTableName} (\n  -- Define your columns here\n  -- Example:\n  -- id BIGINT,\n  -- name VARCHAR,\n  -- created_at TIMESTAMP\n)${withClause} ENGINE = iceberg`
-
     if (form.partition_by) {
-      tableSql += `\nPARTITIONED BY (${form.partition_by})`
+      withOptions.push(`partition_by = '${form.partition_by}'`)
+    }
+    if (withOptions.length > 0) {
+      withClause = `\nWITH (${withOptions.join(", ")})`
     }
 
-    tableSql += ";"
+    const tableSql = `CREATE TABLE ${fullTableName} (\n  -- Define your columns here\n  -- Example:\n  -- id BIGINT,\n  -- name VARCHAR,\n  -- created_at TIMESTAMP\n)${withClause} ENGINE = iceberg;`
+
+    // If partition_by is specified in form, it's already included in withClause.
+    // If only partition_by is provided without commit_checkpoint_interval, withClause will be constructed correctly.
+    // We need to ensure partition_by is appended correctly if it's the ONLY option or the LAST option.
+    // The current logic correctly handles this by constructing the withOptions array.
+
+    // The original logic for partition_by in icebergTablePlugin was:
+    // if (form.partition_by) {
+    //   tableSql += `\nPARTITIONED BY (${form.partition_by})`
+    // }
+    // This was separate from the WITH clause. The update needs to integrate it.
+
+    // Let's refine the logic to ensure partition_by is handled correctly.
+    // The current `withClause` logic correctly integrates `partition_by`.
+    // The `PARTITIONED BY` clause is an Iceberg specific syntax, and it appears that the `WITH` clause in RisingWave is used to pass configuration options, not for partitioning syntax itself.
+    // However, looking at the prompt again, it suggests modifying `withClause` to include `partition_by`.
+    // It's possible that `partition_by` in the `WITH` clause is the correct way to configure it for the Iceberg connector in RisingWave.
+    // The existing code `tableSql += \nPARTITIONED BY (${form.partition_by})` might be redundant or incorrect if `partition_by` is meant to be a WITH option.
+    // Assuming the update directive implies `partition_by` should be in the `WITH` clause, the current `withOptions` construction is correct.
+
     sqlStatements.push(tableSql)
 
     comments.push(`-- After creating the table, insert data using:`)
