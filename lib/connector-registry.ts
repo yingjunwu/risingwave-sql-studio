@@ -528,7 +528,10 @@ const kafkaSourcePlugin: ConnectorPlugin = {
     const brokersArray = form.brokers || ["kafka-1.example.com:9092"]
     const brokers = Array.isArray(brokersArray) ? brokersArray.join(",") : brokersArray
     const topic = form.topic || "orders"
-    const format = form.format || "plain"
+    let format = form.format || "plain"
+    if (form.output_type === "source" && format === "upsert") {
+      format = "plain"
+    }
     const encode = form.encode || "json"
     const outputType = form.output_type || "source"
 
@@ -636,7 +639,7 @@ const kafkaSourcePlugin: ConnectorPlugin = {
       }
     }
 
-    let formatClause = `FORMAT ${form.format === "upsert" ? "UPSERT" : (form.format || "plain").toUpperCase()} ENCODE ${(form.encode || "json").toUpperCase()}`
+    let formatClause = `FORMAT ${format === "upsert" ? "UPSERT" : format.toUpperCase()} ENCODE ${(form.encode || "json").toUpperCase()}`
 
     const encodeOptions: string[] = []
 
@@ -685,7 +688,7 @@ const kafkaSourcePlugin: ConnectorPlugin = {
 
     const includeClauses: string[] = []
 
-    if (form.format === "upsert" || form.include_key) {
+    if (format === "upsert" || form.include_key) {
       const keyCol = form.key_column_name || "message_key"
       includeClauses.push(`INCLUDE KEY AS ${keyCol}`)
     }
@@ -727,13 +730,17 @@ const kafkaSourcePlugin: ConnectorPlugin = {
 
     if (outputType === "table") {
       let pkClause = ""
-      if (form.format === "upsert" && form.key_column_name) {
-        pkClause = `\nPRIMARY KEY (${form.key_column_name})`
+      let columnExample = "  -- Define your columns here\n  id INT,\n  data VARCHAR"
+
+      if (format === "upsert" && form.key_column_name) {
+        const keyCol = form.key_column_name || "message_key"
+        pkClause = `,\n  PRIMARY KEY (${keyCol})`
+        columnExample = `  -- Define your columns here\n  id INT,\n  data VARCHAR,\n  -- Note: ${keyCol} will be added via INCLUDE KEY AS ${keyCol}`
       } else if (form.primary_key) {
-        pkClause = `\nPRIMARY KEY (${form.primary_key})`
+        pkClause = `,\n  PRIMARY KEY (${form.primary_key})`
       }
 
-      const tableSQL = `CREATE TABLE kafka_${topic}_table (\n  -- Define your columns here\n  id INT,\n  data VARCHAR${pkClause}\n)${includeClause}\nWITH (\n${withClauses.join(",\n")}\n)\n${formatClause};`
+      const tableSQL = `CREATE TABLE kafka_${topic}_table (\n${columnExample}${pkClause}\n)${includeClause}\nWITH (\n${withClauses.join(",\n")}\n)\n${formatClause};`
       tabs.push({ id: "table", label: "CREATE TABLE", sql: tableSQL })
     }
 
@@ -2237,18 +2244,23 @@ const icebergTablePlugin: ConnectorPlugin = {
       }
 
       // Catalog configuration
-      if (form.catalog_type === "hosted") {
-        connSql += `,\n  hosted_catalog = true`
-      } else if (form.catalog_type === "jdbc") {
-        if (form.jdbc_uri) connSql += `,\n  catalog.uri = '${form.jdbc_uri}'`
-        if (form.jdbc_username) connSql += `,\n  catalog.jdbc.user = '${form.jdbc_username}'`
-        if (form.jdbc_password) connSql += `,\n  catalog.jdbc.password = '${form.jdbc_password}'`
-      } else if (form.catalog_type === "glue") {
+      if (form.catalog_type === "glue") {
         connSql += `,\n  catalog.type = 'glue'`
         if (form.glue_catalog_id) connSql += `,\n  catalog.glue.id = '${form.glue_catalog_id}'`
       } else if (form.catalog_type === "rest") {
         connSql += `,\n  catalog.type = 'rest'`
         if (form.rest_uri) connSql += `,\n  catalog.uri = '${form.rest_uri}'`
+        if (form.rest_token) connSql += `,\n  catalog.token = '${form.rest_token}'`
+      } else if (form.catalog_type === "hive") {
+        connSql += `,\n  catalog.type = 'hive'`
+        if (form.hive_metastore_uri) connSql += `,\n  catalog.hive.metastore.uris = '${form.hive_metastore_uri}'`
+      } else if (form.catalog_type === "jdbc") {
+        connSql += `,\n  catalog.type = 'jdbc'`
+        if (form.jdbc_uri) connSql += `,\n  catalog.uri = '${form.jdbc_uri}'`
+        if (form.jdbc_username) connSql += `,\n  catalog.jdbc.user = '${form.jdbc_username}'`
+        if (form.jdbc_password) connSql += `,\n  catalog.jdbc.password = '${form.jdbc_password}'`
+      } else if (form.catalog_type === "filesystem") {
+        connSql += `,\n  catalog.type = 'storage'`
       }
 
       // Storage configuration
