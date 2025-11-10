@@ -17,7 +17,7 @@ export function TopBar({ kind, onKindChange, connectorId, onConnectorChange }: T
     <header className="border-b border-border bg-card">
       <div className="flex items-center justify-between px-6 py-4">
         <div className="flex items-center gap-6">
-          <h1 className="text-xl font-semibold text-foreground">RisingWave SQL Studio</h1>
+          <h1 className="text-xl font-semibold text-foreground">RisingWave SQL Assistant</h1>
           <div className="flex gap-2 p-1 bg-muted rounded-lg">
             <button
               onClick={() => onKindChange("source")}

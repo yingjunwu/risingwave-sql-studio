@@ -30,7 +30,7 @@ export type Field =
       key: string
       label: string
       required?: boolean | ((form: any) => boolean)
-      options: Array<{ label: string; value: string }>
+      options: Array<{ label: string; value: string }> | ((form: any) => Array<{ label: string; value: string }>)
       help?: string
       showIf?: (form: any) => boolean
     }
@@ -291,15 +291,24 @@ const kafkaSourcePlugin: ConnectorPlugin = {
           key: "format",
           label: "Format",
           required: true,
-          options: [
-            { label: "PLAIN", value: "plain" },
-            { label: "UPSERT", value: "upsert" },
-            { label: "DEBEZIUM", value: "debezium" },
-            { label: "DEBEZIUM_MONGO", value: "debezium_mongo" },
-            { label: "MAXWELL", value: "maxwell" },
-            { label: "CANAL", value: "canal" },
-          ],
-          help: "Format describes the structure of the data (PLAIN for append-only, UPSERT for updates/deletes, DEBEZIUM for CDC).",
+          options: (form) => {
+            const allOptions = [
+              { label: "PLAIN", value: "plain" },
+              { label: "UPSERT", value: "upsert" },
+              { label: "DEBEZIUM", value: "debezium" },
+              { label: "DEBEZIUM_MONGO", value: "debezium_mongo" },
+              { label: "MAXWELL", value: "maxwell" },
+              { label: "CANAL", value: "canal" },
+            ]
+
+            // Remove UPSERT if CREATE SOURCE is selected
+            if (form.output_type === "source") {
+              return allOptions.filter((opt) => opt.value !== "upsert")
+            }
+
+            return allOptions
+          },
+          help: "Format describes the structure of the data (PLAIN for append-only, UPSERT for updates/deletes, DEBEZIUM for CDC). Note: UPSERT is only applicable to CREATE TABLE.",
         },
         {
           kind: "checkbox",
@@ -627,7 +636,7 @@ const kafkaSourcePlugin: ConnectorPlugin = {
       }
     }
 
-    let formatClause = `FORMAT ${format.toUpperCase()} ENCODE ${encode.toUpperCase()}`
+    let formatClause = `FORMAT ${form.format === "upsert" ? "UPSERT" : (form.format || "plain").toUpperCase()} ENCODE ${(form.encode || "json").toUpperCase()}`
 
     const encodeOptions: string[] = []
 
@@ -676,7 +685,7 @@ const kafkaSourcePlugin: ConnectorPlugin = {
 
     const includeClauses: string[] = []
 
-    if (format === "upsert" || form.include_key) {
+    if (form.format === "upsert" || form.include_key) {
       const keyCol = form.key_column_name || "message_key"
       includeClauses.push(`INCLUDE KEY AS ${keyCol}`)
     }
@@ -718,7 +727,7 @@ const kafkaSourcePlugin: ConnectorPlugin = {
 
     if (outputType === "table") {
       let pkClause = ""
-      if (format === "upsert" && form.key_column_name) {
+      if (form.format === "upsert" && form.key_column_name) {
         pkClause = `\nPRIMARY KEY (${form.key_column_name})`
       } else if (form.primary_key) {
         pkClause = `\nPRIMARY KEY (${form.primary_key})`

@@ -123,6 +123,8 @@ export function FormRenderer({ plugin, formData, onChange, errors, onReset }: Fo
         )
 
       case "select":
+        const options = typeof field.options === "function" ? field.options(formData) : field.options
+
         return (
           <div key={field.key} className="space-y-2">
             <Label htmlFor={field.key}>
@@ -134,7 +136,7 @@ export function FormRenderer({ plugin, formData, onChange, errors, onReset }: Fo
                 <SelectValue placeholder={`Select ${field.label.toLowerCase()}`} />
               </SelectTrigger>
               <SelectContent>
-                {field.options.map((opt) => (
+                {options.map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>
                     {opt.label}
                   </SelectItem>

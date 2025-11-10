@@ -9,7 +9,7 @@ const _geist = Geist({ subsets: ["latin"] })
 const _geistMono = Geist_Mono({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "RisingWave SQL Studio",
+  title: "RisingWave SQL Assistant",
   description: "Generate RisingWave SQL for connectors",
   generator: "v0.app",
   icons: {
