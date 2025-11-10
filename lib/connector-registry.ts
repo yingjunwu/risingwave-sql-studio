@@ -1932,10 +1932,6 @@ const icebergSinkPlugin: ConnectorPlugin = {
         if (form.minio_secret_key) connSql += `,\n  s3.secret.key = '${form.minio_secret_key}'`
       }
 
-      if (form.commit_checkpoint_interval) {
-        connSql += `,\n  commit_checkpoint_interval = ${form.commit_checkpoint_interval}`
-      }
-
       connSql += `\n);`
       sqlStatements.push(connSql)
     }
@@ -2276,14 +2272,11 @@ const icebergTablePlugin: ConnectorPlugin = {
         if (form.minio_secret_key) connSql += `,\n  s3.secret.key = '${form.minio_secret_key}'`
       }
 
-      if (form.commit_checkpoint_interval) {
-        connSql += `,\n  commit_checkpoint_interval = ${form.commit_checkpoint_interval}`
-      }
-
       connSql += `\n);`
       sqlStatements.push(connSql)
     }
 
+    // Generate CREATE TABLE statement
     const connectionName =
       form.connection_option === "existing"
         ? form.existing_connection_name
@@ -2292,11 +2285,15 @@ const icebergTablePlugin: ConnectorPlugin = {
     // Always set the connection via session variable
     sqlStatements.push(`SET iceberg_engine_connection = '${connectionName}';`)
 
-    // Generate CREATE TABLE statement
     const tableName = form.table_name || "my_iceberg_table"
     const fullTableName = form.database_name ? `${form.database_name}.${tableName}` : tableName
 
-    let tableSql = `CREATE TABLE ${fullTableName} (\n  -- Define your columns here\n  -- Example:\n  -- id BIGINT,\n  -- name VARCHAR,\n  -- created_at TIMESTAMP\n) ENGINE = iceberg`
+    let withClause = ""
+    if (form.commit_checkpoint_interval) {
+      withClause = `\nWITH (commit_checkpoint_interval = ${form.commit_checkpoint_interval})`
+    }
+
+    let tableSql = `CREATE TABLE ${fullTableName} (\n  -- Define your columns here\n  -- Example:\n  -- id BIGINT,\n  -- name VARCHAR,\n  -- created_at TIMESTAMP\n)${withClause} ENGINE = iceberg`
 
     if (form.partition_by) {
       tableSql += `\nPARTITIONED BY (${form.partition_by})`
