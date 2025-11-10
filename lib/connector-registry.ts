@@ -1885,6 +1885,7 @@ const icebergSinkPlugin: ConnectorPlugin = {
   generate: (form) => {
     const errors: Record<string, string> = {}
     const sqlStatements: string[] = []
+    const comments: string[] = []
 
     // Generate CONNECTION if creating new
     if (form.connection_option === "new" || !form.connection_option) {
@@ -1941,7 +1942,9 @@ const icebergSinkPlugin: ConnectorPlugin = {
 
     // Generate CREATE SINK statement
     const connectionName =
-      form.connection_option === "existing" ? form.existing_connection_name : form.new_connection_name
+      form.connection_option === "existing"
+        ? form.existing_connection_name
+        : form.new_connection_name || "my_iceberg_conn"
     const database = form.database_name || "default"
     const table = form.table_name || "my_table"
     const sinkMode = form.sink_mode || "append-only"
@@ -1976,7 +1979,7 @@ const icebergSinkPlugin: ConnectorPlugin = {
     }
 
     if (form.exactly_once) {
-      withClauses.push(`  commit_mode = 'exactly_once'`)
+      withClauses.push(`  is_exactly_once = 'true'`)
     }
 
     let sinkSql = `CREATE SINK ${sinkName}\n${fromClause}\nWITH (\n${withClauses.join(",\n")}\n)`
@@ -2219,12 +2222,6 @@ const icebergTablePlugin: ConnectorPlugin = {
           placeholder: "year(created_at), month(created_at)",
           help: "Optional partitioning strategy using Iceberg transform functions (e.g., year, month, day, hour, bucket, truncate).",
         },
-        {
-          kind: "checkbox",
-          key: "set_default_connection",
-          label: "Set as Default Connection",
-          help: "Set this connection as the default for the current session (SET iceberg.connection = '...').",
-        },
       ],
       note: "Define the table structure and partitioning strategy. You can insert data using standard INSERT statements.",
     },
@@ -2287,12 +2284,13 @@ const icebergTablePlugin: ConnectorPlugin = {
       sqlStatements.push(connSql)
     }
 
-    // Set default connection if requested
     const connectionName =
-      form.connection_option === "existing" ? form.existing_connection_name : form.new_connection_name
-    if (form.set_default_connection && connectionName) {
-      sqlStatements.push(`SET iceberg.connection = '${connectionName}';`)
-    }
+      form.connection_option === "existing"
+        ? form.existing_connection_name
+        : form.new_connection_name || "my_iceberg_conn"
+
+    // Always set the connection via session variable
+    sqlStatements.push(`SET iceberg_engine_connection = '${connectionName}';`)
 
     // Generate CREATE TABLE statement
     const tableName = form.table_name || "my_iceberg_table"
@@ -2300,15 +2298,11 @@ const icebergTablePlugin: ConnectorPlugin = {
 
     let tableSql = `CREATE TABLE ${fullTableName} (\n  -- Define your columns here\n  -- Example:\n  -- id BIGINT,\n  -- name VARCHAR,\n  -- created_at TIMESTAMP\n) ENGINE = iceberg`
 
-    if (connectionName && !form.set_default_connection) {
-      tableSql += `\nCONNECTION = ${connectionName || "my_iceberg_conn"}`
-    }
-
     if (form.partition_by) {
       tableSql += `\nPARTITIONED BY (${form.partition_by})`
     }
 
-    tableSql += `;`
+    tableSql += ";"
     sqlStatements.push(tableSql)
 
     comments.push(`-- After creating the table, insert data using:`)
