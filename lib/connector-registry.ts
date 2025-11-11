@@ -1450,16 +1450,70 @@ const clickhouseSinkPlugin: ConnectorPlugin = {
           kind: "select",
           key: "engine_type",
           label: "ClickHouse Table Engine",
-          options: [
-            { label: "MergeTree (append-only)", value: "MergeTree" },
-            { label: "ReplacingMergeTree (upsert)", value: "ReplacingMergeTree" },
-            { label: "CollapsingMergeTree", value: "CollapsingMergeTree" },
-            { label: "VersionedCollapsingMergeTree", value: "VersionedCollapsingMergeTree" },
-          ],
-          help: "Table engine must match sink type. Use ReplacingMergeTree for upsert sinks.",
+          options: (form) => {
+            // All available MergeTree engines
+            const allEngines = [
+              { label: "MergeTree", value: "MergeTree" },
+              { label: "ReplacingMergeTree", value: "ReplacingMergeTree" },
+              { label: "SummingMergeTree", value: "SummingMergeTree" },
+              { label: "AggregatingMergeTree", value: "AggregatingMergeTree" },
+              { label: "CollapsingMergeTree", value: "CollapsingMergeTree" },
+              { label: "VersionedCollapsingMergeTree", value: "VersionedCollapsingMergeTree" },
+              { label: "GraphiteMergeTree", value: "GraphiteMergeTree" },
+              { label: "ReplicatedMergeTree", value: "ReplicatedMergeTree" },
+              { label: "ReplicatedReplacingMergeTree", value: "ReplicatedReplacingMergeTree" },
+              { label: "ReplicatedSummingMergeTree", value: "ReplicatedSummingMergeTree" },
+              { label: "ReplicatedAggregatingMergeTree", value: "ReplicatedAggregatingMergeTree" },
+              { label: "ReplicatedCollapsingMergeTree", value: "ReplicatedCollapsingMergeTree" },
+              {
+                label: "ReplicatedVersionedCollapsingMergeTree",
+                value: "ReplicatedVersionedCollapsingMergeTree",
+              },
+              { label: "ReplicatedGraphiteMergeTree", value: "ReplicatedGraphiteMergeTree" },
+              { label: "SharedMergeTree", value: "SharedMergeTree" },
+              { label: "SharedReplacingMergeTree", value: "SharedReplacingMergeTree" },
+              { label: "SharedSummingMergeTree", value: "SharedSummingMergeTree" },
+              { label: "SharedAggregatingMergeTree", value: "SharedAggregatingMergeTree" },
+              { label: "SharedCollapsingMergeTree", value: "SharedCollapsingMergeTree" },
+              { label: "SharedVersionedCollapsingMergeTree", value: "SharedVersionedCollapsingMergeTree" },
+              { label: "SharedGraphiteMergeTree", value: "SharedGraphiteMergeTree" },
+            ]
+
+            // Upsert-compatible engines
+            const upsertEngines = [
+              "CollapsingMergeTree",
+              "VersionedCollapsingMergeTree",
+              "ReplicatedCollapsingMergeTree",
+              "ReplicatedVersionedCollapsingMergeTree",
+              "SharedCollapsingMergeTree",
+              "SharedVersionedCollapsingMergeTree",
+              "ReplacingMergeTree",
+              "ReplicatedReplacingMergeTree",
+              "SharedReplacingMergeTree",
+            ]
+
+            // Filter based on sink type
+            if (form.type === "upsert") {
+              return allEngines.filter((engine) => upsertEngines.includes(engine.value))
+            }
+
+            return allEngines
+          },
+          help: "Table engine must match sink type. For upsert, only specific engines are supported.",
+        },
+        {
+          kind: "text",
+          key: "delete_column",
+          label: "Delete Column",
+          placeholder: "is_deleted",
+          help: "Column name used to mark deleted rows (for ReplacingMergeTree engines).",
+          showIf: (form) => {
+            const replacingEngines = ["ReplacingMergeTree", "ReplicatedReplacingMergeTree", "SharedReplacingMergeTree"]
+            return form.type === "upsert" && replacingEngines.includes(form.engine_type)
+          },
         },
       ],
-      note: "For upsert sinks, use ReplacingMergeTree, CollapsingMergeTree, or VersionedCollapsingMergeTree. Append-only sinks work with any MergeTree engine.",
+      note: "For upsert sinks, only specific MergeTree engines are supported. ReplacingMergeTree engines allow specifying a delete column.",
     },
     {
       title: "Source",
@@ -1540,6 +1594,10 @@ const clickhouseSinkPlugin: ConnectorPlugin = {
 
     if (form.force_append_only && type === "append-only") {
       withClauses.push(`  force_append_only = 'true'`)
+    }
+
+    if (form.delete_column && type === "upsert") {
+      withClauses.push(`  clickhouse.delete_column = '${form.delete_column}'`)
     }
 
     if (form.commit_checkpoint_interval) {
@@ -1933,13 +1991,7 @@ const icebergSinkPlugin: ConnectorPlugin = {
     const sinkSql = `CREATE SINK ${sinkName}\n${fromClause}\nWITH (\n${withClauses.join(",\n")}\n);`
 
     return {
-      sqlTabs: [
-        {
-          id: "sink",
-          label: "CREATE SINK",
-          sql: sinkSql,
-        },
-      ],
+      sqlTabs: [{ id: "sink", label: "CREATE SINK", sql: sinkSql }],
     }
   },
 }
