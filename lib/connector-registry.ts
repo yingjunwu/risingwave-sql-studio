@@ -1597,7 +1597,7 @@ const clickhouseSinkPlugin: ConnectorPlugin = {
     }
 
     if (form.delete_column && type === "upsert") {
-      withClauses.push(`  clickhouse.delete_column = '${form.delete_column}'`)
+      withClauses.push(`  clickhouse.delete.column = '${form.delete_column}'`)
     }
 
     if (form.commit_checkpoint_interval) {
